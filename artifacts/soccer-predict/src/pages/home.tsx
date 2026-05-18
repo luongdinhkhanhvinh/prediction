@@ -1,113 +1,138 @@
 import React, { useState } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { LeagueFilterBar } from '@/components/layout/TopNav';
 import { useGetFixtures } from '@workspace/api-client-react';
 import { FixtureCard } from '@/components/FixtureCard';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, addDays } from 'date-fns';
-import { Trophy } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { vi } from 'date-fns/locale';
+import { Trophy, Zap } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
+
+const DATE_OPTS = [
+  { label: 'Hôm qua', offset: -1 },
+  { label: 'Hôm nay', offset: 0 },
+  { label: 'Ngày mai', offset: 1 },
+  { label: 'Ngày kia', offset: 2 },
+];
 
 export default function Home() {
-  const [location] = useLocation();
   const searchParams = new URLSearchParams(window.location.search);
   const leagueId = searchParams.get('league');
+  const [dayOffset, setDayOffset] = useState(0);
 
-  const [dateFilter, setDateFilter] = useState('today');
-
-  const getDateStr = (filter: string) => {
-    const today = new Date();
-    if (filter === 'tomorrow') return format(addDays(today, 1), 'yyyy-MM-dd');
-    return format(today, 'yyyy-MM-dd');
-  };
+  const selectedDate = addDays(new Date(), dayOffset);
+  const dateStr = format(selectedDate, 'yyyy-MM-dd');
 
   const { data: fixtures, isLoading } = useGetFixtures({
-    date: dateFilter === 'today' || dateFilter === 'tomorrow' ? getDateStr(dateFilter) : undefined,
-    league: leagueId || undefined
+    date: dateStr,
+    league: leagueId || undefined,
   });
 
-  // Group fixtures by league
-  const groupedFixtures = React.useMemo(() => {
+  const liveFixtures = fixtures?.filter((f) => f.status === 'live') ?? [];
+
+  const grouped = React.useMemo(() => {
     if (!fixtures) return {};
-    
-    return fixtures.reduce((acc, fixture) => {
-      if (!acc[fixture.leagueName]) {
-        acc[fixture.leagueName] = {
-          leagueId: fixture.leagueId,
-          leagueName: fixture.leagueName,
-          leagueLogo: fixture.leagueLogo,
-          fixtures: []
-        };
-      }
-      acc[fixture.leagueName].fixtures.push(fixture);
-      return acc;
-    }, {} as Record<string, { leagueId: string; leagueName: string; leagueLogo?: string | null; fixtures: typeof fixtures }>);
+    return fixtures
+      .filter((f) => f.status !== 'live')
+      .reduce(
+        (acc, f) => {
+          if (!acc[f.leagueName]) {
+            acc[f.leagueName] = { leagueName: f.leagueName, leagueLogo: f.leagueLogo, fixtures: [] };
+          }
+          acc[f.leagueName].fixtures.push(f);
+          return acc;
+        },
+        {} as Record<string, { leagueName: string; leagueLogo: string | null | undefined; fixtures: typeof fixtures }>
+      );
   }, [fixtures]);
 
   return (
     <MainLayout>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Lịch thi đấu & Dự đoán</h1>
-            <p className="text-muted-foreground mt-1">Cập nhật dữ liệu phân tích và tỷ lệ thắng mới nhất</p>
-          </div>
-          
-          <Tabs value={dateFilter} onValueChange={setDateFilter} className="w-full sm:w-auto">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="today">Hôm nay</TabsTrigger>
-              <TabsTrigger value="tomorrow">Ngày mai</TabsTrigger>
-              <TabsTrigger value="all">Tất cả</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
+      <LeagueFilterBar />
 
+      {/* Date pills */}
+      <div className="flex gap-2 overflow-x-auto pb-1 pt-4 scrollbar-hide -mx-4 px-4">
+        {DATE_OPTS.map((opt) => (
+          <button
+            key={opt.offset}
+            onClick={() => setDayOffset(opt.offset)}
+            data-testid={`btn-day-${opt.offset}`}
+            className={cn(
+              'px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-all',
+              dayOffset === opt.offset
+                ? 'bg-primary text-white shadow-sm'
+                : 'bg-white border border-border text-muted-foreground hover:border-primary/40'
+            )}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-6">
         {isLoading ? (
-          <div className="space-y-8">
-            {[1, 2].map(i => (
-              <div key={i} className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="w-6 h-6 rounded-full" />
-                  <Skeleton className="w-48 h-6" />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Skeleton className="h-32 rounded-xl" />
-                  <Skeleton className="h-32 rounded-xl" />
-                </div>
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <Skeleton className="h-5 w-32 rounded-full" />
+              <div className="grid grid-cols-2 gap-3">
+                {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}
               </div>
-            ))}
-          </div>
-        ) : Object.keys(groupedFixtures).length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center bg-card rounded-xl border border-border">
-            <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-              <Trophy className="w-8 h-8 text-muted-foreground" />
             </div>
-            <h3 className="text-xl font-bold mb-2">Không có trận đấu</h3>
-            <p className="text-muted-foreground max-w-md">
-              Không tìm thấy trận đấu nào cho bộ lọc hiện tại. Vui lòng thử ngày khác hoặc bỏ lọc giải đấu.
-            </p>
           </div>
         ) : (
-          <div className="space-y-8">
-            {Object.values(groupedFixtures).map((group) => (
-              <div key={group.leagueName} className="space-y-4">
-                <div className="flex items-center gap-3 pb-2 border-b border-border">
-                  {group.leagueLogo ? (
-                    <img src={group.leagueLogo} alt={group.leagueName} className="w-6 h-6 object-contain" />
-                  ) : (
-                    <Trophy className="w-5 h-5 text-primary" />
-                  )}
-                  <h2 className="text-lg font-bold text-foreground">{group.leagueName}</h2>
+          <>
+            {/* Live section */}
+            {liveFixtures.length > 0 && (
+              <section className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                  <h2 className="text-sm font-black uppercase tracking-wider text-green-600">Đang thi đấu</h2>
+                  <span className="text-xs font-bold text-green-500 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">{liveFixtures.length}</span>
                 </div>
-                
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {group.fixtures.map(fixture => (
-                    <FixtureCard key={fixture.id} fixture={fixture} />
+                <div className="grid grid-cols-2 gap-3">
+                  {liveFixtures.map((f, i) => (
+                    <motion.div key={f.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
+                      <FixtureCard fixture={f} />
+                    </motion.div>
                   ))}
                 </div>
+              </section>
+            )}
+
+            {/* Grouped matches */}
+            {Object.keys(grouped).length === 0 && liveFixtures.length === 0 ? (
+              <div className="flex flex-col items-center py-20 gap-4 text-center">
+                <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+                  <Trophy className="w-7 h-7 text-muted-foreground" />
+                </div>
+                <p className="font-semibold text-foreground">Không có trận đấu</p>
+                <p className="text-sm text-muted-foreground">Thử chọn ngày khác hoặc bỏ lọc giải</p>
               </div>
-            ))}
-          </div>
+            ) : (
+              Object.values(grouped).map((group, gi) => (
+                <section key={group.leagueName} className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    {group.leagueLogo ? (
+                      <img src={group.leagueLogo} alt="" className="w-5 h-5 object-contain" />
+                    ) : (
+                      <Trophy className="w-4 h-4 text-muted-foreground" />
+                    )}
+                    <h2 className="text-sm font-bold text-foreground">{group.leagueName}</h2>
+                    <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{group.fixtures.length}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {group.fixtures.map((f, i) => (
+                      <motion.div key={f.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (gi * 0.02) + (i * 0.04) }}>
+                        <FixtureCard fixture={f} />
+                      </motion.div>
+                    ))}
+                  </div>
+                </section>
+              ))
+            )}
+          </>
         )}
       </div>
     </MainLayout>
