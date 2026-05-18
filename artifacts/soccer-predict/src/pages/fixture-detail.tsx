@@ -1,5 +1,6 @@
 import React from 'react';
 import { useRoute } from 'wouter';
+import { cn } from '@/lib/utils';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { useGetFixtureDetail, useGetFixturePrediction, getGetFixtureDetailQueryKey, getGetFixturePredictionQueryKey } from '@workspace/api-client-react';
 import { Skeleton } from '@/components/ui/skeleton';
