@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Soccer prediction API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: soccer
+    description: Soccer match prediction
 paths:
   /healthz:
     get:
@@ -24,6 +26,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /soccer/fixtures:
+    get:
+      operationId: getFixtures
+      tags: [soccer]
+      summary: Get upcoming fixtures
+      description: Returns list of upcoming soccer matches
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Date in YYYY-MM-DD format
+        - name: league
+          in: query
+          required: false
+          schema:
+            type: string
+          description: League filter
+      responses:
+        "200":
+          description: List of fixtures
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Fixture"
+
+  /soccer/fixtures/{id}:
+    get:
+      operationId: getFixtureDetail
+      tags: [soccer]
+      summary: Get fixture detail with full stats
+      description: Returns detailed statistics for a match including h2h, lineups, form
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fixture detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixtureDetail"
+        "404":
+          description: Fixture not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /soccer/fixtures/{id}/prediction:
+    get:
+      operationId: getFixturePrediction
+      tags: [soccer]
+      summary: Get win probability prediction for a fixture
+      description: Returns calculated win probabilities and supporting stats
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Prediction result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prediction"
+        "404":
+          description: Fixture not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /soccer/leagues:
+    get:
+      operationId: getLeagues
+      tags: [soccer]
+      summary: Get available leagues
+      description: Returns list of available soccer leagues
+      responses:
+        "200":
+          description: List of leagues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/League"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +134,346 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    League:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+        logo:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - country
+
+    Fixture:
+      type: object
+      properties:
+        id:
+          type: string
+        leagueId:
+          type: string
+        leagueName:
+          type: string
+        leagueLogo:
+          type: ["string", "null"]
+        homeTeam:
+          $ref: "#/components/schemas/Team"
+        awayTeam:
+          $ref: "#/components/schemas/Team"
+        matchDate:
+          type: string
+        matchTime:
+          type: string
+        venue:
+          type: ["string", "null"]
+        status:
+          type: string
+      required:
+        - id
+        - leagueId
+        - leagueName
+        - homeTeam
+        - awayTeam
+        - matchDate
+        - matchTime
+        - status
+
+    Team:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        logo:
+          type: ["string", "null"]
+        form:
+          type: ["string", "null"]
+          description: Recent form e.g. WWDLW
+        rank:
+          type: ["integer", "null"]
+      required:
+        - id
+        - name
+
+    FixtureDetail:
+      type: object
+      properties:
+        fixture:
+          $ref: "#/components/schemas/Fixture"
+        homeTeamStats:
+          $ref: "#/components/schemas/TeamStats"
+        awayTeamStats:
+          $ref: "#/components/schemas/TeamStats"
+        headToHead:
+          $ref: "#/components/schemas/HeadToHead"
+        homeLineup:
+          $ref: "#/components/schemas/Lineup"
+        awayLineup:
+          $ref: "#/components/schemas/Lineup"
+      required:
+        - fixture
+        - homeTeamStats
+        - awayTeamStats
+        - headToHead
+
+    TeamStats:
+      type: object
+      properties:
+        teamId:
+          type: string
+        teamName:
+          type: string
+        form:
+          type: string
+        played:
+          type: integer
+        wins:
+          type: integer
+        draws:
+          type: integer
+        losses:
+          type: integer
+        goalsFor:
+          type: integer
+        goalsAgainst:
+          type: integer
+        cleanSheets:
+          type: integer
+        avgGoalsFor:
+          type: number
+        avgGoalsAgainst:
+          type: number
+        homeWins:
+          type: ["integer", "null"]
+        awayWins:
+          type: ["integer", "null"]
+        recentMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentMatch"
+        topScorers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+      required:
+        - teamId
+        - teamName
+        - form
+        - played
+        - wins
+        - draws
+        - losses
+        - goalsFor
+        - goalsAgainst
+
+    RecentMatch:
+      type: object
+      properties:
+        date:
+          type: string
+        opponent:
+          type: string
+        opponentLogo:
+          type: ["string", "null"]
+        result:
+          type: string
+          description: W, D, or L
+        score:
+          type: string
+        isHome:
+          type: boolean
+      required:
+        - date
+        - opponent
+        - result
+        - score
+        - isHome
+
+    HeadToHead:
+      type: object
+      properties:
+        totalMatches:
+          type: integer
+        homeWins:
+          type: integer
+        awayWins:
+          type: integer
+        draws:
+          type: integer
+        homeGoals:
+          type: integer
+        awayGoals:
+          type: integer
+        recentMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/H2HMatch"
+      required:
+        - totalMatches
+        - homeWins
+        - awayWins
+        - draws
+        - homeGoals
+        - awayGoals
+        - recentMatches
+
+    H2HMatch:
+      type: object
+      properties:
+        date:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homeScore:
+          type: integer
+        awayScore:
+          type: integer
+        venue:
+          type: ["string", "null"]
+      required:
+        - date
+        - homeTeam
+        - awayTeam
+        - homeScore
+        - awayScore
+
+    Lineup:
+      type: object
+      properties:
+        formation:
+          type: string
+        startingXI:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+        substitutes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+        coach:
+          type: ["string", "null"]
+      required:
+        - formation
+        - startingXI
+        - substitutes
+
+    Player:
+      type: object
+      properties:
+        id:
+          type: ["string", "null"]
+        name:
+          type: string
+        number:
+          type: ["integer", "null"]
+        position:
+          type: ["string", "null"]
+        photo:
+          type: ["string", "null"]
+        rating:
+          type: ["number", "null"]
+        goals:
+          type: ["integer", "null"]
+        assists:
+          type: ["integer", "null"]
+        yellowCards:
+          type: ["integer", "null"]
+        redCards:
+          type: ["integer", "null"]
+      required:
+        - name
+
+    Prediction:
+      type: object
+      properties:
+        fixtureId:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homeWinPct:
+          type: number
+        drawPct:
+          type: number
+        awayWinPct:
+          type: number
+        recommendedBet:
+          type: string
+          description: Home Win, Draw, or Away Win
+        confidence:
+          type: string
+          description: High, Medium, or Low
+        keyFactors:
+          type: array
+          items:
+            $ref: "#/components/schemas/PredictionFactor"
+        bothTeamsScore:
+          type: number
+          description: Probability both teams score (0-100)
+        over25Goals:
+          type: number
+          description: Probability of over 2.5 goals (0-100)
+        expectedGoals:
+          $ref: "#/components/schemas/ExpectedGoals"
+        analysis:
+          type: string
+          description: Textual match analysis summary
+      required:
+        - fixtureId
+        - homeTeam
+        - awayTeam
+        - homeWinPct
+        - drawPct
+        - awayWinPct
+        - recommendedBet
+        - confidence
+        - keyFactors
+        - bothTeamsScore
+        - over25Goals
+        - analysis
+
+    ExpectedGoals:
+      type: object
+      properties:
+        home:
+          type: number
+        away:
+          type: number
+      required:
+        - home
+        - away
+
+    PredictionFactor:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+        impact:
+          type: string
+          description: positive, negative, or neutral
+        favoredTeam:
+          type: ["string", "null"]
+          description: home, away, or null for draw
+      required:
+        - label
+        - value
+        - impact
